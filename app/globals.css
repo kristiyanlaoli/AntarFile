@@ -9,3 +9,18 @@
 
 /* Monochrome primary download action */
 .download{background:var(--accent);color:#fff}.download:hover,.primary:hover{background:#3a3a3a;color:#fff}
+
+/* Mobile: reserve the Preview column even when Preview is unavailable. */
+@media (max-width: 600px) {
+  .file-actions {
+    display: grid;
+    grid-template-columns: 75px minmax(0, 1fr) 46px;
+    gap: 8px;
+    align-items: stretch;
+    width: 100%;
+  }
+  .file-actions > .quiet { grid-column: 1; grid-row: 1; min-width: 0; padding-inline: 4px; }
+  .file-actions > .download { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; padding-inline: 4px; }
+  .file-actions > .more-menu { grid-column: 3; grid-row: 1; min-width: 0; }
+  .file-actions > .more-menu > summary { width: 100%; min-width: 0; }
+}
