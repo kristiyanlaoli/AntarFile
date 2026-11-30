@@ -1,23 +1,10 @@
-import { issueSignedToken, presignUrl } from '@vercel/blob';
-import { authenticated, noStoreJson } from '@/lib/auth';
-import { isValidPathname } from '@/lib/files';
-
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
-export async function GET(request) {
-  if (!authenticated(request)) return noStoreJson({ error: 'Silakan login.' }, 401);
-  const pathname = new URL(request.url).searchParams.get('pathname');
-  if (!isValidPathname(pathname)) return noStoreJson({ error: 'File tidak valid.' }, 400);
-  try {
-    // A short-lived direct download is better for very large private files than
-    // streaming through a Vercel Function (which may time out / be expensive).
-    const validUntil = Date.now() + 5 * 60 * 1000;
-    const token = await issueSignedToken({ pathname, operations: ['get'], validUntil });
-    const { presignedUrl } = await presignUrl(token, { pathname, operation: 'get', validUntil });
-    return noStoreJson({ url: presignedUrl });
-  } catch (error) {
-    console.error('Blob signed URL error:', error);
-    return noStoreJson({ error: 'Gagal membuat link download.' }, 500);
-  }
+import { authenticated,sameOrigin,noStoreJson } from '@/lib/auth';
+import { drive,owned,failure } from '@/lib/drive';
+export async function POST(req){
+ if(!authenticated(req)||!sameOrigin(req)) return noStoreJson({error:'Akses ditolak.'},401);
+ try{const {id}=await req.json();let f=await owned(id);
+ const p=await drive(`/files/${id}/permissions?fields=permissions(id,type,role)`);
+ if(!p.permissions?.some(x=>x.type==='anyone')) await drive(`/files/${id}/permissions`,{method:'POST',body:JSON.stringify({type:'anyone',role:'reader',allowFileDiscovery:false})});
+ f=await owned(id); return noStoreJson({url:f.webContentLink||`https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`});
+ }catch(e){return noStoreJson({error:failure(e)},500);}
 }

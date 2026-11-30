@@ -1,79 +1,20 @@
-# Antarfile — Website Kirim File Antar Perangkat
+# Antarfile v2 — Google Drive
+Minimal website hosted by Vercel, using your personal Drive. No Blob or database. Password login retained. Files are tagged with appProperties, stored in My Drive, listed automatically. Google Drive link becomes accessible to anyone with the link on first download; people who receive the link can bypass site login. Delete permanently removes the file. Existing Blob files are NOT migrated.
 
-Website pribadi untuk upload file dari laptop, lalu download dari HP (atau sebaliknya), menggunakan **Next.js + Vercel Private Blob**. Tidak perlu database atau storage dari provider lain.
+## 1. Google Cloud (one time)
+1. https://console.cloud.google.com/ — create a project, enable Google Drive API.
+2. Google Auth Platform: Branding, Audience (External), Data Access: add `https://www.googleapis.com/auth/drive.file`. Use your own account. Publish to Production if appropriate; Testing refresh tokens expire after 7 days. If testing, add your own email to test users.
+3. Clients > Create client > Desktop app. Download JSON as `credentials.json` (do not commit).
+4. On your PC, Node.js >=20.9, run `npm run google:setup -- credentials.json`. Open the printed URL, authorize your own Google account. The script creates `.google-env.local` with three secrets. Never share them.
 
-## Fitur
-- File format apa pun, pilihan banyak file sekaligus, drag & drop
-- Upload langsung dari browser ke Vercel Blob (tidak melewati limit body 4.5 MB serverless function)
-- Multipart upload otomatis untuk file >100 MB, progress per file
-- Storage **Private**, login password dengan cookie HttpOnly bertanda tangan
-- Daftar semua file, cari, urutkan, unduh, dan hapus
-- Signed URL download hanya berlaku 5 menit
-- Responsive untuk desktop dan mobile
+## 2. Vercel
+Replace the old project source with this folder (keep your existing Vercel project/domain). `npm install`, then `npx vercel` and link to existing project. In Settings > Environment Variables, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` from `.google-env.local`; retain `SITE_PASSWORD` (choose strong password) and `SESSION_SECRET` (random long secret). Set Production/Preview as needed. Deploy `npx vercel --prod`. Blob variables no longer used. Disconnect Blob only after backing up existing files.
 
-## Cara deploy ke Vercel
+Local test: copy `.env.example` to `.env.local`, fill all five values, `npm run dev`.
 
-1. Ekstrak ZIP. Kamu dapat deploy lewat **Vercel CLI tanpa GitHub**, menggunakan Terminal pada folder `antarfile-vercel`:
-
-   ```bash
-   npm install
-   npx vercel login
-   npx vercel
-   ```
-
-   Ikuti pertanyaan terminal, pilih akun dan buat project baru. Ini akan menghasilkan deployment awal yang mungkin belum berfungsi sampai environment variables dan storage disiapkan.
-
-   **Alternatif**: upload isi folder ini ke GitHub sebagai repository (bukan ZIP-nya), lalu di [vercel.com](https://vercel.com/) klik **Add New → Project** dan pilih repo tersebut.
-2. Di dashboard [Vercel](https://vercel.com/), buka project yang baru dibuat.
-3. Masuk ke **Settings → Environment Variables** dan buat:
-   - `SITE_PASSWORD` = password yang panjang dan unik, misalnya kombinasi 20+ karakter.
-   - `SESSION_SECRET` = kunci acak 64 karakter heksadesimal. Buat dengan `openssl rand -hex 32`, atau generator acak yang aman. Jangan sama dengan password.
-4. Klik **Storage → Create Database / Create Storage → Blob → Private**, lalu **Connect** ke project ini. Pastikan **Add a read-write token env var** dicentang sehingga `BLOB_READ_WRITE_TOKEN` dibuat otomatis. Pilih environment Production (dan Development/Preview jika diinginkan).
-5. Setelah environment variables dan Blob sudah terhubung, deploy ulang dari dashboard (**Redeploy**) atau jalankan `npx vercel --prod` dari folder project untuk deployment produksi.
-6. Buka URL `https://nama-project.vercel.app` pada laptop dan HP, lalu masukkan password yang sama.
-
-> Penting: buat store **Private**, bukan Public. Jangan pernah menaruh nilai `BLOB_READ_WRITE_TOKEN`, `SESSION_SECRET`, atau `SITE_PASSWORD` di file kode atau variable yang diawali `NEXT_PUBLIC_`.
-
-### Jalankan di komputer (opsional)
-
-```bash
-npm install
-cp .env.example .env.local
-# isi SITE_PASSWORD dan SESSION_SECRET dengan nilai sungguhan
-# ambil variabel Vercel Blob dengan Vercel CLI: vercel link && vercel env pull .env.local
-npm run dev
-```
-
-> Jika menjalankan `vercel env pull .env.local`, periksa kembali agar `SITE_PASSWORD` dan `SESSION_SECRET` juga tersedia. Callback upload dari Vercel Blob tidak dapat memanggil `localhost`, tapi file tetap dapat di-list berdasarkan Blob storage; uji penuh lebih mudah pada deployment Vercel.
-
-## Batas & biaya
-
-- Vercel Blob mendukung file maksimum **5 TB per file** secara teknis. Untuk >100 MB gunakan multipart (sudah otomatis).
-- Paket **Hobby gratis memiliki alokasi storage 1 GB**, dan 10 GB Blob Data Transfer per bulan, serta kuota operasi. Jika kuota tercapai, akses Blob dapat terhenti sampai periode berganti. Artinya file 5 GB tidak bisa disimpan pada Hobby gratis hanya karena batas teknisnya 5 TB.
-- Private Blob + signed URL: download besar langsung dari Blob (bukan proxy serverless).
-- Karena URL bertanda tangan berlaku 5 menit, jangan bagikan URL signed download jika ingin file tetap privat.
-- Tidak ada jaminan bisa upload semua file pada semua kondisi: perangkat/browser, bandwidth, sisa kuota, batas request/operasi Vercel, dan tipe file yang ditolak oleh layanan tetap bisa memengaruhi transfer.
-
-Dokumentasi resmi:
-- https://vercel.com/docs/vercel-blob/client-upload
-- https://vercel.com/docs/vercel-blob/private-storage
-- https://vercel.com/docs/vercel-blob/usage-and-pricing
-- https://vercel.com/changelog/signed-urls-are-now-available-for-vercel-blob
-
-## Catatan keamanan
-
-- Ini aplikasi **satu vault dengan satu password bersama**, cocok untuk penggunaan pribadi, bukan multi-user organisasi.
-- Auth dicek pada endpoint upload, daftar file, hapus, dan pembuatan link download. Cookie HttpOnly bertanda tangan dengan masa 14 hari.
-- Gunakan password kuat karena belum ada rate limiting login terdistribusi. Aktifkan Vercel WAF / rate limit bila akan membuka website untuk banyak pengguna.
-- File tidak dienkripsi end-to-end. Vercel sebagai penyedia storage memegang data yang disimpan. Jangan jadikan ini satu-satunya backup file penting.
-- Perbarui `SITE_PASSWORD` untuk mengakhiri semua sesi sebelumnya (karena signature session memakai hash password).
-
-## Struktur
-
-- `app/page.jsx` antarmuka website
-- `app/globals.css` desain dan responsivitas
-- `app/api/login`, `logout`, `session` autentikasi
-- `app/api/upload` penerbit token untuk direct upload ke private Blob
-- `app/api/files` daftar/hapus file
-- `app/api/download-link` membuat URL unduh bertanda tangan selama 5 menit
-- `lib/auth.js`, `lib/files.js` helper keamanan/filename
+## 3. Notes
+- Uploads use direct browser PUT to a Google resumable session; progress shown, no file data routed through Vercel. This version uses one PUT per file, not automatic chunk retry or resume after closing browser. Keep tab open. CORS/live upload must be tested with your actual deployment.
+- 15 GB consumer storage shared across Drive, Gmail, Photos; actual free space controls size. Google may impose bandwidth/download limits or show a confirmation page for large/unscannable files.
+- Drive scope `drive.file` limits access to files created/authorized by this app; only files tagged by Antarfile appear. No full Drive access needed. Anyone-with-link sharing is set only when Download is first clicked. Do not use for sensitive files if link sharing is unacceptable.
+- OAuth tokens stay server side. Only a file-specific upload session URL is returned. Password is shared among users; anyone logged in can upload/delete. No brute-force rate limiter in this version; use a strong password and trusted users only.
+- If OAuth returns invalid_grant, check Testing status and renew refresh token. If browser upload fails with CORS, check browser network and Vercel logs; direct Google integration has not been live-tested here.

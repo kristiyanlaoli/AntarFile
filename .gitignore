@@ -5,3 +5,6 @@ node_modules
 !.env.example
 .DS_Store
 *.log
+.google-env.local
+credentials.json
+client_secret*.json

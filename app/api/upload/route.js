@@ -1,39 +1,18 @@
-import { handleUpload } from '@vercel/blob/client';
-import { authenticated, noStoreJson, sameOrigin } from '@/lib/auth';
-import { isValidPathname } from '@/lib/files';
-
-export const runtime = 'nodejs';
-
-export async function POST(request) {
-  let body;
-  try { body = await request.json(); }
-  catch { return noStoreJson({ error: 'Permintaan upload tidak valid.' }, 400); }
-
-  // The blob completion callback is authenticated by the SDK, not the user's cookie.
-  // Only client-token requests must have our signed user session.
-  if (body?.type === 'blob.generate-client-token' && (!authenticated(request) || !sameOrigin(request))) {
-    return noStoreJson({ error: 'Silakan login terlebih dahulu.' }, 401);
-  }
-
-  try {
-    const result = await handleUpload({
-      body,
-      request,
-      onBeforeGenerateToken: async (pathname) => {
-        if (!authenticated(request) || !sameOrigin(request)) throw new Error('Akses ditolak.');
-        if (!isValidPathname(pathname)) throw new Error('Nama file tidak valid.');
-        return {
-          addRandomSuffix: false, // UUID is already included in the client pathname.
-          maximumSizeInBytes: 5_000_000_000_000, // Storage hard limit; Hobby quota is much smaller.
-        };
-      },
-      onUploadCompleted: async () => {
-        // No database needed: files are discovered via Blob's list() API.
-      },
-    });
-    return noStoreJson(result);
-  } catch (error) {
-    console.error('Upload token error:', error);
-    return noStoreJson({ error: error instanceof Error ? error.message : 'Upload gagal.' }, 400);
-  }
+import { authenticated, sameOrigin, noStoreJson } from '@/lib/auth';
+import { token, drive, failure } from '@/lib/drive';
+export const runtime='nodejs';
+export async function POST(req){
+ if(!authenticated(req)||!sameOrigin(req)) return noStoreJson({error:'Akses ditolak.'},401);
+ try{
+  const {name,size}=await req.json();
+  if(typeof name!=='string'||!name.trim()||name.length>255||!Number.isSafeInteger(size)||size<0||size>5e12) return noStoreJson({error:'File tidak valid.'},400);
+  // Force binary storage, including HTML and Google-native MIME names.
+  const metadata={name,mimeType:'application/octet-stream',appProperties:{antarfile:'v2'}};
+  if(size===0){const f=await drive('/files?fields=id',{method:'POST',body:JSON.stringify(metadata)});return noStoreJson({id:f.id});}
+  const origin=req.headers.get('origin');
+  const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id',{method:'POST',headers:{Authorization:'Bearer '+await token(),'Content-Type':'application/json','X-Upload-Content-Type':'application/octet-stream','X-Upload-Content-Length':String(size),...(origin?{Origin:origin}:{})},body:JSON.stringify(metadata)});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(j.error?.message||`Drive HTTP ${r.status}`);}
+  const url=r.headers.get('location'); if(!url||new URL(url).origin!=='https://www.googleapis.com') throw Error('Sesi upload Google tidak valid.');
+  return noStoreJson({url});
+ }catch(e){return noStoreJson({error:failure(e)},500);}
 }
