@@ -27,3 +27,40 @@
 
 /* Shared Clipboard — monochrome, mobile friendly */
 .workspace-tabs{display:flex;gap:4px;background:#eee;padding:4px;border-radius:12px;margin:0 0 18px}.workspace-tabs button{flex:1;min-height:42px;background:transparent;color:var(--muted);font-weight:600}.workspace-tabs button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #00000012}.clipboard-compose,.clipboard-note{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}.clipboard-compose{display:flex;flex-direction:column;gap:12px}.clipboard-compose label{font-weight:600}.clipboard-section textarea{width:100%;font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:12px;resize:vertical;background:#fafafa}.clipboard-compose-actions,.clipboard-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.clipboard-compose-actions small{margin-right:auto}.clipboard-note-meta{margin-bottom:8px}.clipboard-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;user-select:text;margin-bottom:12px}.clipboard-actions .primary{flex:1}.clipboard-actions .more-menu{margin-left:auto}.clipboard-actions a{text-decoration:none;display:inline-flex;align-items:center}.clipboard-actions .menu-items button{width:100%;text-align:left}.clipboard-section textarea:focus-visible{outline:2px solid #777;outline-offset:2px}@media(max-width:600px){.clipboard-compose-actions .primary{flex:1}.clipboard-section textarea{font-size:16px}}
+
+/* Clipboard: preserve code indentation, tabs, blank lines and long lines. */
+.clipboard-section { min-width: 0; }
+.clipboard-note, .clipboard-compose { min-width: 0; max-width: 100%; }
+.clipboard-section textarea, .clipboard-text, .clipboard-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 4;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.clipboard-section textarea { display: block; min-width: 0; max-width: 100%; overflow: auto; }
+.clipboard-text {
+  display: block;
+  margin: 0 0 12px;
+  padding: 12px;
+  background: #f7f7f7;
+  border: 1px solid var(--line, #e5e5e5);
+  border-radius: 9px;
+  overflow: auto;
+  max-width: 100%;
+  max-height: 320px;
+  -webkit-overflow-scrolling: touch;
+  user-select: text;
+}
+.clipboard-text code { background: transparent; padding: 0; color: inherit; }
+.clipboard-text:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
+.clipboard-manual { margin-bottom: 12px; }
+.clipboard-manual small { display: block; margin-bottom: 6px; }
+@media (max-width: 600px) {
+  .clipboard-section textarea { font-size: 16px; }
+  .clipboard-text, .clipboard-text code { font-size: 13px; }
+}
